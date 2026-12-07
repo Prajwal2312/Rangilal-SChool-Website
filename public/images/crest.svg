@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EAC97D"/>
+      <stop offset="50%" stop-color="#D6B56D"/>
+      <stop offset="100%" stop-color="#B8964E"/>
+    </linearGradient>
+    <linearGradient id="navyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B2F57"/>
+      <stop offset="100%" stop-color="#0E192E"/>
+    </linearGradient>
+    <path id="textCircle" d="M 100, 100 m -70, 0 a 70,70 0 1,1 140,0 a 70,70 0 1,1 -140,0"/>
+  </defs>
+
+  <!-- Outer Ring with Gold Border -->
+  <circle cx="100" cy="100" r="96" fill="url(#navyGrad)" stroke="url(#goldGrad)" stroke-width="4"/>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="url(#goldGrad)" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+  <!-- Inner Circle -->
+  <circle cx="100" cy="100" r="64" fill="#101D35" stroke="url(#goldGrad)" stroke-width="2"/>
+
+  <!-- Rising Sun Rays -->
+  <g stroke="url(#goldGrad)" stroke-width="1.5" opacity="0.6">
+    <line x1="100" y1="52" x2="100" y2="44"/>
+    <line x1="84" y1="56" x2="79" y2="49"/>
+    <line x1="116" y1="56" x2="121" y2="49"/>
+    <line x1="72" y1="67" x2="65" y2="62"/>
+    <line x1="128" y1="67" x2="135" y2="62"/>
+  </g>
+  <!-- Sun Core -->
+  <circle cx="100" cy="72" r="14" fill="url(#goldGrad)"/>
+
+  <!-- Open Book of Knowledge -->
+  <path d="M 100,105 C 92,97 76,96 66,99 L 66,124 C 76,121 92,122 100,130 C 108,122 124,121 134,124 L 134,99 C 124,96 108,97 100,105 Z" fill="#F8F6F0" stroke="url(#goldGrad)" stroke-width="2"/>
+  <line x1="100" y1="105" x2="100" y2="130" stroke="#101D35" stroke-width="2"/>
+  <!-- Book Spine Lines -->
+  <path d="M 72,106 C 80,104 90,105 96,110" fill="none" stroke="#243F68" stroke-width="1"/>
+  <path d="M 72,112 C 80,110 90,111 96,116" fill="none" stroke="#243F68" stroke-width="1"/>
+  <path d="M 128,106 C 120,104 110,105 104,110" fill="none" stroke="#243F68" stroke-width="1"/>
+  <path d="M 128,112 C 120,110 110,111 104,116" fill="none" stroke="#243F68" stroke-width="1"/>
+
+  <!-- Torch / Diya Flame of Wisdom -->
+  <path d="M 100,75 C 97,83 95,86 100,92 C 105,86 103,83 100,75 Z" fill="#E8A317"/>
+  <circle cx="100" cy="85" r="2.5" fill="#FFFFFF"/>
+
+  <!-- Stars -->
+  <polygon points="100,24 102,29 107,29 103,32 105,37 100,34 95,37 97,32 93,29 98,29" fill="url(#goldGrad)"/>
+  <polygon points="40,100 42,105 47,105 43,108 45,113 40,110 35,113 37,108 33,105 38,105" fill="url(#goldGrad)" transform="scale(0.8) translate(10,25)"/>
+  <polygon points="160,100 162,105 167,105 163,108 165,113 160,110 155,113 157,108 153,105 158,105" fill="url(#goldGrad)" transform="scale(0.8) translate(40,25)"/>
+
+  <!-- Established Ribbon Text -->
+  <rect x="65" y="146" width="70" height="18" rx="4" fill="url(#goldGrad)"/>
+  <text x="100" y="159" font-family="'Mukta', sans-serif" font-weight="700" font-size="10.5" fill="#101D35" text-anchor="middle" letter-spacing="1">ESTD. 2016 BS</text>
+
+  <!-- School Emblem Initial (Nepali Ra) in Center Crest -->
+  <text x="100" y="180" font-family="'Rozha One', Georgia, serif" font-weight="700" font-size="12" fill="url(#goldGrad)" text-anchor="middle">शिवराज-११, कपिलवस्तु</text>
+</svg>
