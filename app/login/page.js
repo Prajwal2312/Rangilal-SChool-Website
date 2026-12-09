@@ -283,7 +283,7 @@ export default function LoginPage() {
               <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--mut)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 {l.rolePortalHeading}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
                 <Link href="/portal/parent" className="btn alt" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>👨‍👩‍👧 {l.roleParent}</Link>
                 <Link href="/portal/student" className="btn alt" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>🎒 {l.roleStudent}</Link>
                 <Link href="/portal/teacher" className="btn alt" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>👩‍🏫 {l.roleTeacher}</Link>

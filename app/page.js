@@ -137,7 +137,7 @@ export default function Home() {
       {/* SECTION B (Part 1): VERIFIED INSTITUTIONAL METRICS */}
       <section style={{ backgroundColor: 'var(--card)', borderBottom: '1px solid var(--line)', padding: '24px 0' }}>
         <div className="wrap">
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 16 }}>
             {t.stats.map(([val, label]) => (
               <div className="stat-card" key={val}>
                 <div className="stat">{val}</div>
@@ -425,7 +425,7 @@ export default function Home() {
                 {events.length === 0 ? (
                   <p className="t" style={{ margin: 0 }}>{t.eventsSec.empty}</p>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 14 }}>
                     {events.map((ev) => (
                       <Link
                         key={ev.id}

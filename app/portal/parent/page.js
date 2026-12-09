@@ -286,7 +286,7 @@ export default function ParentPortalPage() {
           {notices.length === 0 ? (
             <p className="t">{t.empty}</p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
               {notices.map((n) => (
                 <Link key={n.id} href={`/news/${n.id}`} style={{ padding: 12, background: 'var(--bg)', borderRadius: 'var(--radius-sm)' }}>
                   <span className="tag" style={{ marginBottom: 6 }}>{n.kind}</span>

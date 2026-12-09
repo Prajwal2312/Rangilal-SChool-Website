@@ -248,7 +248,7 @@ function CoursesPage() {
               <strong style={{ color: 'var(--c-navy)', display: 'block', marginBottom: 10, fontSize: '0.96rem' }}>
                 📋 {p.subjectsH}:
               </strong>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px 16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '8px 16px' }}>
                 {s.subjects.map((sub) => (
                   <div key={sub} style={{ fontSize: '0.92rem', color: 'var(--fg)', display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ color: 'var(--c-gold)', fontWeight: 700 }}>•</span> {sub}

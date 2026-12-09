@@ -95,6 +95,8 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -107,8 +109,14 @@ body {
   line-height: 1.65;
   letter-spacing: -0.01em;
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
+}
+
+img, svg, iframe, video, canvas {
+  max-width: 100%;
 }
 
 main {
@@ -264,7 +272,8 @@ header.site-header {
   gap: 12px;
   text-decoration: none;
   color: var(--c-navy);
-  flex-shrink: 0;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .brand-logo-img {
   width: 44px;
@@ -276,6 +285,7 @@ header.site-header {
 .brand-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .brand-name {
   font-family: var(--fh);
@@ -293,7 +303,7 @@ header.site-header {
   margin-top: 1px;
   white-space: nowrap;
 }
-@media (max-width: 480px) {
+@media (max-width: 1120px) {
   .brand-name,
   .brand-sub {
     white-space: normal;
@@ -390,7 +400,8 @@ nav.nav-desktop a.nav-login-btn.on {
 .mobile-controls {
   display: none;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .menu-toggle {
   background: var(--c-navy);
@@ -567,8 +578,18 @@ nav.nav-desktop a.nav-login-btn.on {
    ========================================================================== */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
   gap: 22px;
+}
+
+.grid > *,
+.intro-grid > *,
+.principal-card > *,
+.footer-grid > *,
+.two > *,
+.admin-shell > *,
+.admin-metrics-grid > * {
+  min-width: 0;
 }
 
 .card {
@@ -800,7 +821,7 @@ nav.nav-desktop a.nav-login-btn.on {
    ========================================================================== */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -1573,17 +1594,111 @@ h1, h2, h3, h4 {
 
 /* Responsive Scaling: Mobile Phones (< 640px) */
 @media (max-width: 640px) {
+  .wrap {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .pg {
+    padding: 32px 0 46px;
+  }
+  .top-strip {
+    font-size: 0.74rem;
+    padding: 5px 0;
+  }
+  .top-strip .wrap {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .bar {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand-logo-img {
+    width: 36px;
+    height: 36px;
+  }
+  .brand-name {
+    font-size: 0.94rem;
+    line-height: 1.15;
+  }
+  .brand-sub {
+    font-size: 0.72rem;
+  }
+  .lang-mobile {
+    margin-left: 0;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .menu-toggle {
+    padding: 6px 10px;
+  }
   .btn {
     white-space: normal;
+    max-width: 100%;
+    padding: 10px 16px;
+    font-size: 0.92rem;
+  }
+  .filter-btn {
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+  .card,
+  .facility-card,
+  .program-card,
+  .faculty-card,
+  .step-card {
+    padding: 18px 16px;
+  }
+  .principal-card {
+    padding: 20px 16px;
+    gap: 18px;
+  }
+  .cta-banner {
+    padding: 28px 18px;
+    gap: 18px;
+  }
+  .timeline-track {
+    padding-left: 26px;
+  }
+  .timeline-dot {
+    left: -24px;
+    width: 16px;
+    height: 16px;
+  }
+  .map-frame {
+    height: 260px;
+  }
+  .campus-3d-overlay {
+    position: static;
+    margin-top: 10px;
+    padding: 10px 12px 12px;
+  }
+  .assistant-fab {
+    right: 12px;
+    bottom: 12px;
+    padding: 10px 14px;
+    font-size: 0.84rem;
+  }
+  .assistant-panel {
+    right: 10px;
+    left: 10px;
+    width: auto;
+    bottom: 72px;
+    max-height: 75vh;
   }
   .hero {
-    padding: 56px 0 48px;
+    padding: 44px 0 38px;
   }
   .hero h1 {
-    font-size: 2.1rem;
+    font-size: 1.9rem;
   }
   .hero p {
-    font-size: 1.1rem;
+    font-size: 1.04rem;
+    margin-bottom: 20px;
   }
   .hero .row .btn {
     width: 100%;
@@ -1721,7 +1836,10 @@ h1, h2, h3, h4 {
 }
 @media (max-width: 640px) {
   .campus-3d-stage {
-    height: 320px;
+    height: auto;
+  }
+  .campus-3d-stage > div:first-child {
+    height: 260px !important;
   }
 }
 .campus-3d-overlay {
