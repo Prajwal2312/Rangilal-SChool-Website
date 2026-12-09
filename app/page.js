@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { supabase, photoUrl } from '@/lib/supabase';
+import { supabase, photoUrl, formatSupabaseError } from '@/lib/supabase';
 import { useT, useLang, pick, fmt } from '@/lib/lang';
 import { school } from '@/lib/school';
 
@@ -28,12 +28,12 @@ export default function Home() {
       .order('date', { ascending: false })
       .limit(3)
       .then(({ data, error }) => {
-        if (error) setNewsError(error.message);
+        if (error) setNewsError(formatSupabaseError(error));
         else setNews(data || []);
         setLoadingNews(false);
       })
       .catch((err) => {
-        setNewsError(err.message || 'Failed to connect to news database.');
+        setNewsError(formatSupabaseError(err));
         setLoadingNews(false);
       });
 
@@ -44,12 +44,12 @@ export default function Home() {
       .order('sort', { ascending: true })
       .limit(4)
       .then(({ data, error }) => {
-        if (error) setFacultyError(error.message);
+        if (error) setFacultyError(formatSupabaseError(error));
         else setFaculty(data || []);
         setLoadingFaculty(false);
       })
       .catch((err) => {
-        setFacultyError(err.message || 'Failed to connect to faculty database.');
+        setFacultyError(formatSupabaseError(err));
         setLoadingFaculty(false);
       });
 
@@ -60,12 +60,12 @@ export default function Home() {
       .order('created_at', { ascending: false })
       .limit(4)
       .then(({ data, error }) => {
-        if (error) setGalleryError(error.message);
+        if (error) setGalleryError(formatSupabaseError(error));
         else setGallery(data || []);
         setLoadingGallery(false);
       })
       .catch((err) => {
-        setGalleryError(err.message || 'Failed to connect to gallery database.');
+        setGalleryError(formatSupabaseError(err));
         setLoadingGallery(false);
       });
   }, []);

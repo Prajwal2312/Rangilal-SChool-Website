@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, formatSupabaseError } from '@/lib/supabase';
 import { useT, useLang, pick, fmt } from '@/lib/lang';
 import { school } from '@/lib/school';
 
@@ -23,12 +23,12 @@ export default function NewsDetailPage() {
       .single()
       .then(({ data, error }) => {
         setLoading(false);
-        if (error) setError(error.message);
+        if (error) setError(formatSupabaseError(error));
         else setItem(data);
       })
       .catch((err) => {
         setLoading(false);
-        setError(err.message || 'Network error loading notice details.');
+        setError(formatSupabaseError(err));
       });
   }, [id]);
 

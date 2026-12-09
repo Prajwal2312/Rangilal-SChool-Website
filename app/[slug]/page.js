@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useParams, notFound } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { supabase, photoUrl } from '@/lib/supabase';
+import { supabase, photoUrl, formatSupabaseError } from '@/lib/supabase';
 import { useT, useLang, pick, fmt } from '@/lib/lang';
 import { school } from '@/lib/school';
 
@@ -379,11 +379,11 @@ function FacultyPage() {
       .select('id, name, name_ne, role, role_ne, subject, subject_ne, sort')
       .order('sort', { ascending: true })
       .then(({ data, error }) => {
-        if (error) setError(error.message);
+        if (error) setError(formatSupabaseError(error));
         else setFaculty(data || []);
       })
       .catch((err) => {
-        setError(err.message || 'Network error fetching faculty directory.');
+        setError(formatSupabaseError(err));
       });
   }, []);
 
@@ -526,11 +526,11 @@ function NewsPage() {
       .select('id, title, title_ne, body, body_ne, kind, date, created_at')
       .order('date', { ascending: false })
       .then(({ data, error }) => {
-        if (error) setError(error.message);
+        if (error) setError(formatSupabaseError(error));
         else setNews(data || []);
       })
       .catch((err) => {
-        setError(err.message || 'Network error fetching announcements.');
+        setError(formatSupabaseError(err));
       });
   }, []);
 
@@ -640,11 +640,11 @@ function GalleryPage() {
       .select('id, caption, caption_ne, path, created_at')
       .order('created_at', { ascending: false })
       .then(({ data, error }) => {
-        if (error) setError(error.message);
+        if (error) setError(formatSupabaseError(error));
         else setGallery(data || []);
       })
       .catch((err) => {
-        setError(err.message || 'Network error fetching gallery.');
+        setError(formatSupabaseError(err));
       });
   }, []);
 
@@ -842,18 +842,21 @@ function EnquiryForm() {
 
   async function go(ev) {
     ev.preventDefault();
+    if (submitting) return;
+
     setSt('');
     setIsError(false);
     const form = ev.target;
     const f = Object.fromEntries(new FormData(form));
 
     const student = (f.student || '').trim().replace(/[<>]/g, '');
+    const grade = (f.grade || '').trim().replace(/[<>]/g, '');
     const guardian = (f.guardian || '').trim().replace(/[<>]/g, '');
     const phone = (f.phone || '').trim().replace(/[<>]/g, '');
     const email = (f.email || '').trim().replace(/[<>]/g, '');
     const message = (f.message || '').trim().replace(/[<>]/g, '');
 
-    if (!student || !guardian || !phone) {
+    if (!student || !grade || !guardian || !phone) {
       setIsError(true);
       return setSt(e.need);
     }
@@ -863,29 +866,44 @@ function EnquiryForm() {
       return setSt(e.invalidPhone);
     }
 
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setIsError(true);
+      return setSt(e.invalidEmail);
+    }
+
     setSubmitting(true);
     try {
-      const { error } = await supabase.from('enquiries').insert({
-        student: student.slice(0, 100),
-        grade: f.grade,
-        guardian: guardian.slice(0, 100),
-        phone: phone.slice(0, 20),
-        email: email ? email.slice(0, 120) : null,
-        message: message ? message.slice(0, 1000) : null,
+      const res = await fetch('/api/enquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student: student.slice(0, 100),
+          grade: grade.slice(0, 40),
+          guardian: guardian.slice(0, 100),
+          phone: phone.slice(0, 20),
+          email: email ? email.slice(0, 120) : null,
+          message: message ? message.slice(0, 1000) : null,
+        }),
       });
 
+      const data = await res.json().catch(() => ({}));
       setSubmitting(false);
-      if (error) {
+
+      if (!res.ok) {
         setIsError(true);
-        return setSt(error.message || e.fail);
+        if (data?.code === 'DB_UNAVAILABLE' || data?.code === 'CONFIG_MISSING') {
+          return setSt(e.unavailable);
+        }
+        return setSt(data?.error || e.fail);
       }
+
       setIsError(false);
       setSt(e.ok);
       form.reset();
-    } catch (err) {
+    } catch {
       setSubmitting(false);
       setIsError(true);
-      setSt(err.message || e.fail);
+      setSt(e.unavailable);
     }
   }
 
@@ -966,8 +984,8 @@ function EnquiryForm() {
         />
 
         <div style={{ marginTop: 22 }}>
-          <button className="btn gold" type="submit" disabled={submitting}>
-            {submitting ? '...' : `✉️ ${e.btn}`}
+          <button className="btn gold" type="submit" disabled={submitting} aria-busy={submitting}>
+            {submitting ? e.submitting : `✉️ ${e.btn}`}
           </button>
         </div>
       </form>
