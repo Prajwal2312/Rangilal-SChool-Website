@@ -278,7 +278,7 @@ export default function Home() {
                 {t.programmesSec.sub}
               </p>
             </div>
-            <Link href="/courses" className="btn alt" style={{ color: 'var(--c-navy)', borderColor: 'var(--c-navy)' }}>
+            <Link href="/courses" className="btn alt">
               {t.programmesSec.all} →
             </Link>
           </div>
@@ -320,7 +320,7 @@ export default function Home() {
                 {t.facultySec.sub}
               </p>
             </div>
-            <Link href="/faculty" className="btn alt" style={{ color: 'var(--c-navy)', borderColor: 'var(--c-navy)' }}>
+            <Link href="/faculty" className="btn alt">
               {t.facultySec.all} →
             </Link>
           </div>
@@ -378,7 +378,7 @@ export default function Home() {
               <span className="sec-eyebrow">{t.newsSec.eyebrow}</span>
               <h2 style={{ margin: '4px 0 0' }}>{t.newsSec.title}</h2>
             </div>
-            <Link href="/news" className="btn alt" style={{ color: 'var(--c-navy)', borderColor: 'var(--c-navy)' }}>
+            <Link href="/news" className="btn alt">
               {t.newsSec.all} →
             </Link>
           </div>
@@ -439,7 +439,7 @@ export default function Home() {
               <span className="sec-eyebrow">{t.gallerySec.eyebrow}</span>
               <h2 style={{ margin: '4px 0 0' }}>{t.gallerySec.title}</h2>
             </div>
-            <Link href="/gallery" className="btn alt" style={{ color: 'var(--c-navy)', borderColor: 'var(--c-navy)' }}>
+            <Link href="/gallery" className="btn alt">
               {t.gallerySec.all} →
             </Link>
           </div>
@@ -535,7 +535,7 @@ export default function Home() {
               <a
                 className="btn alt"
                 href={`tel:${school.phone}`}
-                style={{ color: '#FFFFFF', borderColor: '#FFFFFF', fontSize: '1.04rem', padding: '14px 24px' }}
+                style={{ fontSize: '1.04rem', padding: '14px 24px' }}
               >
                 📞 {t.cta.call}
               </a>

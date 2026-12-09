@@ -92,6 +92,13 @@ function Frame({ children }) {
                 </Link>
               );
             })}
+            <Link
+              href="/login"
+              className={`nav-login-btn ${path === '/login' || path === '/admin' ? 'on' : ''}`}
+              aria-current={path === '/login' ? 'page' : undefined}
+            >
+              🔐 {t.nav.login}
+            </Link>
             <button
               type="button"
               className="lang"
@@ -144,6 +151,14 @@ function Frame({ children }) {
                   </Link>
                 );
               })}
+              <Link
+                href="/login"
+                className={path === '/login' || path === '/admin' ? 'on' : ''}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-current={path === '/login' ? 'page' : undefined}
+              >
+                🔐 {t.nav.login}
+              </Link>
             </div>
           </nav>
         )}

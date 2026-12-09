@@ -226,7 +226,7 @@ export default function AdminDashboard() {
           <button
             type="button"
             className="btn alt"
-            style={{ width: '100%', fontSize: '0.84rem', padding: '7px 12px', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.3)' }}
+            style={{ width: '100%', fontSize: '0.84rem', padding: '7px 12px' }}
             onClick={handleSignOut}
           >
             🚪 Sign Out
@@ -235,13 +235,13 @@ export default function AdminDashboard() {
       </aside>
 
       {/* Main Module Content */}
-      <main className="admin-main">
+      <div className="admin-main">
         {currentTab === 'overview' && <OverviewModule onNavigate={setCurrentTab} />}
         {currentTab === 'faculty' && <FacultyModule />}
         {currentTab === 'news' && <NewsModule />}
         {currentTab === 'gallery' && <GalleryModule />}
         {currentTab === 'enquiries' && <EnquiriesModule />}
-      </main>
+      </div>
     </div>
   );
 }
@@ -345,7 +345,7 @@ function OverviewModule({ onNavigate }) {
           <button type="button" className="btn" style={{ fontSize: '0.88rem', padding: '8px 16px' }} onClick={() => onNavigate('gallery')}>
             + Upload Photo
           </button>
-          <button type="button" className="btn alt" style={{ fontSize: '0.88rem', padding: '8px 16px', color: 'var(--c-navy)', borderColor: 'var(--c-navy)' }} onClick={() => onNavigate('enquiries')}>
+          <button type="button" className="btn alt" style={{ fontSize: '0.88rem', padding: '8px 16px' }} onClick={() => onNavigate('enquiries')}>
             View Enquiries Inbox ({counts.enquiries})
           </button>
         </div>
