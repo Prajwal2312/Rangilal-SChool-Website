@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { supabase, photoUrl, formatSupabaseError } from '@/lib/supabase';
+import { supabase, photoUrl, formatSupabaseError, fetchNewsSafe, isMissingSchemaError } from '@/lib/supabase';
 import { useT, useLang, pick, fmt } from '@/lib/lang';
 import { school } from '@/lib/school';
 
@@ -9,27 +9,30 @@ export default function Home() {
   const t = useT();
   const { lang } = useLang();
 
-  // Supabase data states
   const [news, setNews] = useState([]);
+  const [events, setEvents] = useState([]);
   const [faculty, setFaculty] = useState([]);
   const [gallery, setGallery] = useState([]);
+  const [achievements, setAchievements] = useState([]);
+
   const [loadingNews, setLoadingNews] = useState(true);
   const [loadingFaculty, setLoadingFaculty] = useState(true);
   const [loadingGallery, setLoadingGallery] = useState(true);
+  const [loadingAchievements, setLoadingAchievements] = useState(true);
+
   const [newsError, setNewsError] = useState('');
-  const [facultyError, setFacultyError] = useState('');
-  const [galleryError, setGalleryError] = useState('');
 
   useEffect(() => {
-    // 1. Fetch latest news
-    supabase
-      .from('news')
-      .select('id, title, title_ne, body, body_ne, kind, date, created_at')
-      .order('date', { ascending: false })
-      .limit(3)
+    // 1. Fetch latest news & events safely
+    fetchNewsSafe({ limit: 12 })
       .then(({ data, error }) => {
-        if (error) setNewsError(formatSupabaseError(error));
-        else setNews(data || []);
+        if (error) {
+          setNewsError(formatSupabaseError(error));
+        } else {
+          const all = data || [];
+          setNews(all.slice(0, 3));
+          setEvents(all.filter((n) => (n.kind || '').toLowerCase() === 'event').slice(0, 3));
+        }
         setLoadingNews(false);
       })
       .catch((err) => {
@@ -43,15 +46,11 @@ export default function Home() {
       .select('id, name, name_ne, role, role_ne, subject, subject_ne, sort')
       .order('sort', { ascending: true })
       .limit(4)
-      .then(({ data, error }) => {
-        if (error) setFacultyError(formatSupabaseError(error));
-        else setFaculty(data || []);
+      .then(({ data }) => {
+        setFaculty(data || []);
         setLoadingFaculty(false);
       })
-      .catch((err) => {
-        setFacultyError(formatSupabaseError(err));
-        setLoadingFaculty(false);
-      });
+      .catch(() => setLoadingFaculty(false));
 
     // 3. Fetch gallery preview
     supabase
@@ -59,27 +58,47 @@ export default function Home() {
       .select('id, caption, caption_ne, path, created_at')
       .order('created_at', { ascending: false })
       .limit(4)
-      .then(({ data, error }) => {
-        if (error) setGalleryError(formatSupabaseError(error));
-        else setGallery(data || []);
+      .then(({ data }) => {
+        setGallery(data || []);
         setLoadingGallery(false);
       })
-      .catch((err) => {
-        setGalleryError(formatSupabaseError(err));
-        setLoadingGallery(false);
-      });
+      .catch(() => setLoadingGallery(false));
+
+    // 4. Fetch consented student achievements (falls back cleanly if table not migrated yet)
+    supabase
+      .from('achievements')
+      .select('id, title, title_ne, category, year_bs, description, description_ne, photo_path, guardian_consent')
+      .eq('guardian_consent', true)
+      .order('created_at', { ascending: false })
+      .limit(3)
+      .then(({ data, error }) => {
+        if (!error && Array.isArray(data)) {
+          setAchievements(data);
+        } else if (error && !isMissingSchemaError(error)) {
+          console.warn('Achievements preview error:', error.message);
+        }
+        setLoadingAchievements(false);
+      })
+      .catch(() => setLoadingAchievements(false));
   }, []);
+
+  const achievementCategories = [
+    { icon: '🎓', label: lang === 'ne' ? 'शैक्षिक उत्कृष्टता' : 'Academic Excellence' },
+    { icon: '⚽', label: lang === 'ne' ? 'खेलकुद उपलब्धि' : 'Sports & Athletics' },
+    { icon: '🏆', label: lang === 'ne' ? 'प्रतियोगिता र पुरस्कार' : 'Competitions & Awards' },
+    { icon: '🔬', label: lang === 'ne' ? 'विद्यार्थी परियोजना' : 'Student Projects' },
+  ];
 
   return (
     <>
-      {/* SECTION 2: HERO SECTION */}
+      {/* SECTION A: PREMIUM HERO SECTION */}
       <section className="hero">
         <div className="wrap">
           <div style={{ marginBottom: 18 }}>
             <span
               className="tag"
               style={{
-                background: 'rgba(214, 181, 109, 0.22)',
+                background: 'rgba(217, 182, 111, 0.22)',
                 borderColor: 'var(--c-gold)',
                 color: '#FFFFFF',
                 letterSpacing: '0.08em',
@@ -106,13 +125,16 @@ export default function Home() {
             <Link className="btn alt" href="#introduction">
               🏛️ {t.hero.explore}
             </Link>
+            <Link className="btn alt" href="/campus-tour">
+              🧭 {t.tourSec.btn}
+            </Link>
           </div>
         </div>
       </section>
 
       <div className="band" />
 
-      {/* SECTION 5 (Part A): KEY STATISTICS */}
+      {/* SECTION B (Part 1): VERIFIED INSTITUTIONAL METRICS */}
       <section style={{ backgroundColor: 'var(--card)', borderBottom: '1px solid var(--line)', padding: '24px 0' }}>
         <div className="wrap">
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
@@ -128,11 +150,10 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SECTION 3: SCHOOL INTRODUCTION (History, Vision, Mission) */}
+      {/* SECTION B (Part 2): SCHOOL OVERVIEW & PHILOSOPHY */}
       <section id="introduction" className="pg" style={{ backgroundColor: 'var(--bg)' }}>
         <div className="wrap">
           <div className="intro-grid">
-            {/* Left: History & Background */}
             <div>
               <span className="sec-eyebrow">{t.homeIntro.eyebrow}</span>
               <h2>{t.homeIntro.title}</h2>
@@ -143,9 +164,9 @@ export default function Home() {
                 {t.homeIntro.p2}
               </p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+              <div className="two" style={{ marginBottom: 22 }}>
                 <div className="card" style={{ borderLeft: '4px solid var(--c-gold)', backgroundColor: 'var(--card)' }}>
-                  <h3 style={{ fontSize: '1.15rem', color: 'var(--c-navy)', marginBottom: 6 }}>
+                  <h3 style={{ fontSize: '1.15rem', marginBottom: 6 }}>
                     🎯 {t.homeIntro.missionTitle}
                   </h3>
                   <p style={{ fontSize: '0.92rem', lineHeight: 1.6, color: 'var(--fg)', margin: 0 }}>
@@ -153,7 +174,7 @@ export default function Home() {
                   </p>
                 </div>
                 <div className="card" style={{ borderLeft: '4px solid var(--c-royal)', backgroundColor: 'var(--card)' }}>
-                  <h3 style={{ fontSize: '1.15rem', color: 'var(--c-navy)', marginBottom: 6 }}>
+                  <h3 style={{ fontSize: '1.15rem', marginBottom: 6 }}>
                     🔭 {t.homeIntro.visionTitle}
                   </h3>
                   <p style={{ fontSize: '0.92rem', lineHeight: 1.6, color: 'var(--fg)', margin: 0 }}>
@@ -161,9 +182,17 @@ export default function Home() {
                   </p>
                 </div>
               </div>
+
+              <div className="row">
+                <Link href="/timeline" className="btn">
+                  🕰️ {t.timelineSec.btn}
+                </Link>
+                <Link href="/about" className="btn alt">
+                  {t.nav.about} →
+                </Link>
+              </div>
             </div>
 
-            {/* Right: Campus Visual Representation */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div
                 style={{
@@ -182,7 +211,7 @@ export default function Home() {
               </div>
               <div className="card" style={{ padding: '16px 20px', backgroundColor: 'var(--card)', textAlign: 'center' }}>
                 <span style={{ fontSize: '0.92rem', color: 'var(--mut)', fontWeight: 500 }}>
-                  📍 {school.addr} · {lang === 'ne' ? '६० वर्षभन्दा बढीको गौरवशाली इतिहास' : 'Over 60 Years of Academic Service'}
+                  📍 {school.addr} · {lang === 'ne' ? 'वि.सं. २०१६ देखि शिक्षामा समर्पित' : 'Academic Service Since 2016 BS'}
                 </span>
               </div>
             </div>
@@ -190,7 +219,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SECTION 4: PRINCIPAL'S MESSAGE */}
+      {/* LEADERSHIP MESSAGE */}
       <section className="pg" style={{ backgroundColor: 'var(--card)', borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)' }}>
         <div className="wrap">
           <div className="sec-head">
@@ -201,7 +230,6 @@ export default function Home() {
           </div>
 
           <div className="principal-card">
-            {/* Principal Photograph */}
             <div style={{ textAlign: 'center' }}>
               <img
                 src="/images/principal-portrait.svg"
@@ -212,7 +240,6 @@ export default function Home() {
               />
             </div>
 
-            {/* Message Body */}
             <div>
               <div style={{ fontSize: '2.8rem', lineHeight: 1, color: 'var(--c-gold)', marginBottom: 8, fontFamily: 'Georgia, serif' }}>
                 “
@@ -221,7 +248,7 @@ export default function Home() {
                 {t.msg}
               </p>
               <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>
-                <h3 style={{ margin: '0 0 2px', fontSize: '1.25rem', color: 'var(--c-navy)' }}>
+                <h3 style={{ margin: '0 0 2px', fontSize: '1.25rem' }}>
                   {lang === 'ne' ? school.headNe : school.head}
                 </h3>
                 <span className="t" style={{ fontSize: '0.94rem', fontWeight: 600 }}>
@@ -238,37 +265,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SECTION 5 (Part B): SCHOOL HIGHLIGHTS & FACILITIES */}
+      {/* SECTION C: ACADEMIC PROGRAMS */}
       <section className="pg" style={{ backgroundColor: 'var(--bg)' }}>
-        <div className="wrap">
-          <div className="sec-head">
-            <span className="sec-eyebrow">{t.facilitiesList ? t.highlightsEyebrow || 'Campus Excellence' : 'Facilities'}</span>
-            <h2>{lang === 'ne' ? 'विद्यालयका पूर्वाधार तथा सुविधाहरू' : 'Campus Facilities & Learning Environment'}</h2>
-            <p style={{ color: 'var(--mut)', maxWidth: '64ch', margin: 0 }}>
-              {lang === 'ne'
-                ? 'हाम्रा विद्यार्थीहरूलाई सुरक्षित, अनुशासित र प्रविधिमैत्री वातावरणमा अध्ययन गर्न आवश्यक आधारभूत सुविधाहरू।'
-                : 'Essential infrastructure and co-curricular resources supporting holistic student learning in rural Kapilvastu.'}
-            </p>
-          </div>
-
-          <div className="grid">
-            {t.facilitiesList.map((f) => (
-              <div className="facility-card" key={f.title}>
-                <div className="facility-icon">{f.icon}</div>
-                <h3 style={{ fontSize: '1.18rem', color: 'var(--c-navy)', marginBottom: 8 }}>
-                  {f.title}
-                </h3>
-                <p style={{ fontSize: '0.94rem', lineHeight: 1.65, color: 'var(--fg)', margin: 0 }}>
-                  {f.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 6: ACADEMIC PROGRAMMES */}
-      <section className="pg" style={{ backgroundColor: 'var(--card)', borderTop: '1px solid var(--line)' }}>
         <div className="wrap">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 32 }}>
             <div>
@@ -292,9 +290,7 @@ export default function Home() {
                     {idx === 0 ? '🌱' : idx === 1 ? '📖' : idx === 2 ? '🎓' : '🏆'}
                   </span>
                 </div>
-                <h3 style={{ fontSize: '1.2rem', color: 'var(--c-navy)', marginBottom: 8 }}>
-                  {title}
-                </h3>
+                <h3 style={{ fontSize: '1.2rem', marginBottom: 8 }}>{title}</h3>
                 <p style={{ fontSize: '0.94rem', lineHeight: 1.65, color: 'var(--fg)', flex: 1, marginBottom: 16 }}>
                   {desc}
                 </p>
@@ -309,69 +305,53 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SECTION 7: FACULTY PREVIEW */}
-      <section className="pg" style={{ backgroundColor: 'var(--bg)', borderTop: '1px solid var(--line)' }}>
+      {/* SECTION D: SCHOOL ACHIEVEMENTS */}
+      <section className="pg" style={{ backgroundColor: 'var(--card)', borderTop: '1px solid var(--line)' }}>
         <div className="wrap">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 32 }}>
             <div>
-              <span className="sec-eyebrow">{t.facultySec.eyebrow}</span>
-              <h2 style={{ margin: '4px 0 0' }}>{t.facultySec.title}</h2>
+              <span className="sec-eyebrow">{t.achievementsSec.eyebrow}</span>
+              <h2 style={{ margin: '4px 0 0' }}>{t.achievementsSec.title}</h2>
               <p style={{ color: 'var(--mut)', margin: '6px 0 0', maxWidth: '60ch' }}>
-                {t.facultySec.sub}
+                {t.achievementsSec.sub}
               </p>
             </div>
-            <Link href="/faculty" className="btn alt">
-              {t.facultySec.all} →
+            <Link href="/achievements" className="btn alt">
+              {t.achievementsSec.all} →
             </Link>
           </div>
 
-          {loadingFaculty ? (
+          {!loadingAchievements && achievements.length > 0 ? (
             <div className="grid">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="card" style={{ opacity: 0.6, height: 160 }} />
+              {achievements.map((a) => (
+                <div className="card" key={a.id} style={{ borderTop: '4px solid var(--c-gold)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <span className="tag">{a.category}</span>
+                    {a.year_bs && <span className="t" style={{ fontSize: '0.84rem', fontWeight: 600 }}>{a.year_bs}</span>}
+                  </div>
+                  <h3 style={{ fontSize: '1.18rem', marginBottom: 8 }}>{pick(a, 'title', lang)}</h3>
+                  <p style={{ fontSize: '0.92rem', lineHeight: 1.65 }}>{pick(a, 'description', lang)}</p>
+                </div>
               ))}
             </div>
           ) : (
             <div className="grid">
-              {faculty.length === 0 ? (
-                // Fallback display with verified leadership if database has no rows yet
-                <div className="faculty-card">
-                  <div className="faculty-avatar">घ</div>
-                  <h3 style={{ margin: 0, fontSize: '1.18rem', color: 'var(--c-navy)' }}>
-                    {lang === 'ne' ? school.headNe : school.head}
-                  </h3>
-                  <div style={{ color: 'var(--c-royal)', fontWeight: 600, fontSize: '0.92rem', marginTop: 4 }}>
-                    {lang === 'ne' ? 'प्रधानाध्यापक' : 'Head Teacher'}
-                  </div>
-                  <div className="t" style={{ fontSize: '0.86rem', marginTop: 4 }}>
-                    {lang === 'ne' ? 'प्रशासन तथा व्यवस्थापन' : 'Administration'}
-                  </div>
-                </div>
-              ) : (
-                faculty.map((f) => (
-                  <div className="faculty-card" key={f.id}>
-                    <div className="faculty-avatar">
-                      {(pick(f, 'name', lang) || 'श')[0]}
-                    </div>
-                    <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--c-navy)' }}>
-                      {pick(f, 'name', lang)}
-                    </h3>
-                    <div style={{ color: 'var(--c-royal)', fontWeight: 600, fontSize: '0.92rem', marginTop: 4 }}>
-                      {pick(f, 'role', lang)}
-                    </div>
-                    <div className="t" style={{ fontSize: '0.86rem', marginTop: 4 }}>
-                      {pick(f, 'subject', lang) || (lang === 'ne' ? 'सामान्य' : 'General')}
-                    </div>
-                  </div>
-                ))
-              )}
+              {achievementCategories.map((c) => (
+                <Link href="/achievements" className="facility-card" key={c.label}>
+                  <div className="facility-icon">{c.icon}</div>
+                  <h3 style={{ fontSize: '1.15rem', marginBottom: 6 }}>{c.label}</h3>
+                  <p style={{ fontSize: '0.9rem', color: 'var(--mut)', margin: 0 }}>
+                    {lang === 'ne' ? 'उपलब्धि केन्द्रमा हेर्नुहोस् →' : 'View in Achievement Centre →'}
+                  </p>
+                </Link>
+              ))}
             </div>
           )}
         </div>
       </section>
 
-      {/* SECTION 8: LATEST NEWS & ANNOUNCEMENTS */}
-      <section className="pg" style={{ backgroundColor: 'var(--card)', borderTop: '1px solid var(--line)' }}>
+      {/* SECTION E & F: UPCOMING EVENTS & LATEST NEWS */}
+      <section className="pg" style={{ backgroundColor: 'var(--bg)', borderTop: '1px solid var(--line)' }}>
         <div className="wrap">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 32 }}>
             <div>
@@ -383,90 +363,141 @@ export default function Home() {
             </Link>
           </div>
 
+          {newsError && (
+            <div className="ok" style={{ background: 'rgba(220, 38, 38, 0.1)', borderColor: '#DC2626', color: '#991B1B', marginBottom: 24 }}>
+              ⚠️ {newsError}
+            </div>
+          )}
+
           {loadingNews ? (
             <div className="grid">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="card" style={{ opacity: 0.6, height: 160 }} />
+                <div key={i} className="card skeleton" style={{ height: 170 }} />
               ))}
             </div>
           ) : (
-            <div className="grid">
-              {news.length === 0 ? (
-                <div className="card" style={{ gridColumn: '1/-1', textAlign: 'center', padding: '36px' }}>
-                  <p className="t">{t.empty}</p>
+            <>
+              <div className="grid" style={{ marginBottom: 36 }}>
+                {news.length === 0 ? (
+                  <div className="card" style={{ gridColumn: '1/-1', textAlign: 'center', padding: '36px' }}>
+                    <p className="t">{t.empty}</p>
+                  </div>
+                ) : (
+                  news.map((n) => (
+                    <Link href={`/news/${n.id}`} className="card" key={n.id} style={{ borderLeft: '4px solid var(--c-navy)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 6, flexWrap: 'wrap' }}>
+                        <span className="tag">{n.kind}</span>
+                        <span className="t" style={{ fontSize: '0.84rem' }}>📅 {fmt(n.date, lang)}</span>
+                      </div>
+                      <h3 style={{ fontSize: '1.18rem', marginBottom: 8 }}>{pick(n, 'title', lang)}</h3>
+                      {n.body && (
+                        <p
+                          className="t"
+                          style={{
+                            fontSize: '0.92rem',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 3,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          {pick(n, 'body', lang)}
+                        </p>
+                      )}
+                    </Link>
+                  ))
+                )}
+              </div>
+
+              {/* Upcoming Events Strip */}
+              <div className="card" style={{ borderLeft: '5px solid var(--c-gold)', backgroundColor: 'var(--card)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+                  <div>
+                    <span className="sec-eyebrow">{t.eventsSec.eyebrow}</span>
+                    <h3 style={{ margin: '4px 0 0', fontSize: '1.35rem' }}>{t.eventsSec.title}</h3>
+                  </div>
+                  <Link href="/news" className="btn-edit">
+                    {t.eventsSec.all} →
+                  </Link>
                 </div>
-              ) : (
-                news.map((n) => (
-                  <div className="card" key={n.id} style={{ borderLeft: '4px solid var(--c-navy)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <span className="tag">{n.kind}</span>
-                      <span className="t" style={{ fontSize: '0.84rem' }}>
-                        📅 {fmt(n.date, lang)}
-                      </span>
-                    </div>
-                    <h3 style={{ fontSize: '1.2rem', color: 'var(--c-navy)', marginBottom: 8 }}>
-                      {pick(n, 'title', lang)}
-                    </h3>
-                    {n.body && (
-                      <p
-                        className="t"
+
+                {events.length === 0 ? (
+                  <p className="t" style={{ margin: 0 }}>{t.eventsSec.empty}</p>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                    {events.map((ev) => (
+                      <Link
+                        key={ev.id}
+                        href={`/news/${ev.id}`}
                         style={{
-                          fontSize: '0.92rem',
-                          lineClamp: 3,
-                          display: '-webkit-box',
-                          WebkitLineClamp: 3,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                          lineHeight: 1.6,
+                          padding: '14px 16px',
+                          background: 'var(--bg)',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--line)',
+                          display: 'block',
                         }}
                       >
-                        {pick(n, 'body', lang)}
-                      </p>
-                    )}
+                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--c-gold-hover)', marginBottom: 4 }}>
+                          📅 {fmt(ev.date, lang)}
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--fg-heading)' }}>
+                          {pick(ev, 'title', lang)}
+                        </div>
+                      </Link>
+                    ))}
                   </div>
-                ))
-              )}
-            </div>
+                )}
+              </div>
+            </>
           )}
         </div>
       </section>
 
-      {/* SECTION 9: CAMPUS LIFE (GALLERY PREVIEW) */}
-      <section className="pg" style={{ backgroundColor: 'var(--bg)', borderTop: '1px solid var(--line)' }}>
+      {/* SECTION G: CAMPUS HIGHLIGHTS, GALLERY & 3D CAMPUS TOUR */}
+      <section className="pg" style={{ backgroundColor: 'var(--card)', borderTop: '1px solid var(--line)' }}>
         <div className="wrap">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 32 }}>
             <div>
               <span className="sec-eyebrow">{t.gallerySec.eyebrow}</span>
               <h2 style={{ margin: '4px 0 0' }}>{t.gallerySec.title}</h2>
             </div>
-            <Link href="/gallery" className="btn alt">
-              {t.gallerySec.all} →
-            </Link>
+            <div className="row">
+              <Link href="/campus-tour" className="btn gold">
+                🧭 {t.tourSec.btn}
+              </Link>
+              <Link href="/gallery" className="btn alt">
+                {t.gallerySec.all} →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid" style={{ marginBottom: 28 }}>
+            {t.facilitiesList.map((f) => (
+              <div className="facility-card" key={f.title}>
+                <div className="facility-icon">{f.icon}</div>
+                <h3 style={{ fontSize: '1.15rem', marginBottom: 6 }}>{f.title}</h3>
+                <p style={{ fontSize: '0.92rem', lineHeight: 1.6, margin: 0 }}>{f.desc}</p>
+              </div>
+            ))}
           </div>
 
           {loadingGallery ? (
             <div className="tiles">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="tile" style={{ opacity: 0.6 }} />
+                <div key={i} className="tile skeleton" />
               ))}
             </div>
           ) : gallery.length > 0 ? (
             <div className="tiles">
               {gallery.map((g) => (
-                <div className="tile" key={g.id}>
-                  <img
-                    src={photoUrl(g.path)}
-                    alt={pick(g, 'caption', lang) || 'Campus activity'}
-                    loading="lazy"
-                  />
-                  {pick(g, 'caption', lang) && (
-                    <span>{pick(g, 'caption', lang)}</span>
-                  )}
-                </div>
+                <Link href="/gallery" className="tile" key={g.id}>
+                  <img src={photoUrl(g.path)} alt={pick(g, 'caption', lang) || 'Campus activity'} loading="lazy" />
+                  {pick(g, 'caption', lang) && <span>{pick(g, 'caption', lang)}</span>}
+                </Link>
               ))}
             </div>
           ) : (
-            // Default Visual Highlights if no images have been uploaded to Supabase Storage yet
             <div className="tiles">
               <div className="tile">
                 <img src="/images/campus-hero.svg" alt="School Academic Block" />
@@ -504,7 +535,63 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SECTION 10: ADMISSIONS CALL TO ACTION (CTA) */}
+      {/* SECTION H: FACULTY PREVIEW */}
+      <section className="pg" style={{ backgroundColor: 'var(--bg)', borderTop: '1px solid var(--line)' }}>
+        <div className="wrap">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, marginBottom: 32 }}>
+            <div>
+              <span className="sec-eyebrow">{t.facultySec.eyebrow}</span>
+              <h2 style={{ margin: '4px 0 0' }}>{t.facultySec.title}</h2>
+              <p style={{ color: 'var(--mut)', margin: '6px 0 0', maxWidth: '60ch' }}>
+                {t.facultySec.sub}
+              </p>
+            </div>
+            <Link href="/faculty" className="btn alt">
+              {t.facultySec.all} →
+            </Link>
+          </div>
+
+          {loadingFaculty ? (
+            <div className="grid">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="card skeleton" style={{ height: 160 }} />
+              ))}
+            </div>
+          ) : (
+            <div className="grid">
+              {faculty.length === 0 ? (
+                <div className="faculty-card">
+                  <div className="faculty-avatar">घ</div>
+                  <h3 style={{ margin: 0, fontSize: '1.18rem' }}>
+                    {lang === 'ne' ? school.headNe : school.head}
+                  </h3>
+                  <div style={{ color: 'var(--c-royal)', fontWeight: 600, fontSize: '0.92rem', marginTop: 4 }}>
+                    {lang === 'ne' ? 'प्रधानाध्यापक' : 'Head Teacher'}
+                  </div>
+                  <div className="t" style={{ fontSize: '0.86rem', marginTop: 4 }}>
+                    {lang === 'ne' ? 'प्रशासन तथा व्यवस्थापन' : 'Administration'}
+                  </div>
+                </div>
+              ) : (
+                faculty.map((f) => (
+                  <div className="faculty-card" key={f.id}>
+                    <div className="faculty-avatar">{(pick(f, 'name', lang) || 'श')[0]}</div>
+                    <h3 style={{ margin: 0, fontSize: '1.15rem' }}>{pick(f, 'name', lang)}</h3>
+                    <div style={{ color: 'var(--c-royal)', fontWeight: 600, fontSize: '0.92rem', marginTop: 4 }}>
+                      {pick(f, 'role', lang)}
+                    </div>
+                    <div className="t" style={{ fontSize: '0.86rem', marginTop: 4 }}>
+                      {pick(f, 'subject', lang) || (lang === 'ne' ? 'सामान्य' : 'General')}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* SECTION I: ADMISSIONS CTA */}
       <section className="pg" style={{ backgroundColor: 'var(--card)', borderTop: '1px solid var(--line)' }}>
         <div className="wrap">
           <div className="cta-banner">
@@ -512,7 +599,7 @@ export default function Home() {
               <span
                 className="tag"
                 style={{
-                  background: 'rgba(214, 181, 109, 0.25)',
+                  background: 'rgba(217, 182, 111, 0.25)',
                   borderColor: 'var(--c-gold)',
                   color: '#FFFFFF',
                   marginBottom: 12,
@@ -532,11 +619,7 @@ export default function Home() {
               <Link className="btn gold" href="/enquiry" style={{ fontSize: '1.04rem', padding: '14px 28px' }}>
                 ✍️ {t.cta.btn}
               </Link>
-              <a
-                className="btn alt"
-                href={`tel:${school.phone}`}
-                style={{ fontSize: '1.04rem', padding: '14px 24px' }}
-              >
+              <a className="btn alt" href={`tel:${school.phone}`} style={{ fontSize: '1.04rem', padding: '14px 24px' }}>
                 📞 {t.cta.call}
               </a>
             </div>

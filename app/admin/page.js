@@ -1,6 +1,7 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { supabase, photoUrl, formatSupabaseError } from '@/lib/supabase';
+import { supabase, photoUrl, formatSupabaseError, fetchNewsSafe, isMissingSchemaError } from '@/lib/supabase';
 import { school } from '@/lib/school';
 
 export default function AdminDashboard() {
@@ -216,6 +217,33 @@ export default function AdminDashboard() {
               📬 Enquiries Inbox
             </button>
           </li>
+          <li>
+            <button
+              type="button"
+              className={`admin-nav-item ${currentTab === 'timeline' ? 'active' : ''}`}
+              onClick={() => setCurrentTab('timeline')}
+            >
+              🕰️ History Timeline
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={`admin-nav-item ${currentTab === 'achievements' ? 'active' : ''}`}
+              onClick={() => setCurrentTab('achievements')}
+            >
+              🏆 Achievements
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={`admin-nav-item ${currentTab === 'portals' ? 'active' : ''}`}
+              onClick={() => setCurrentTab('portals')}
+            >
+              🏫 Portals & Classes
+            </button>
+          </li>
         </ul>
 
         {/* User Info & Sign Out */}
@@ -241,6 +269,9 @@ export default function AdminDashboard() {
         {currentTab === 'news' && <NewsModule />}
         {currentTab === 'gallery' && <GalleryModule />}
         {currentTab === 'enquiries' && <EnquiriesModule />}
+        {currentTab === 'timeline' && <TimelineModule />}
+        {currentTab === 'achievements' && <AchievementsModule />}
+        {currentTab === 'portals' && <PortalsAdminModule />}
       </div>
     </div>
   );
@@ -659,14 +690,11 @@ function NewsModule() {
 
   const loadNews = async () => {
     try {
-      const { data, error } = await supabase
-        .from('news')
-        .select('id, title, title_ne, body, body_ne, kind, date, created_at')
-        .order('date', { ascending: false });
-      if (error) setMsg('Error loading news: ' + error.message);
+      const { data, error } = await fetchNewsSafe({ limit: 100, includeAllStatuses: true });
+      if (error) setMsg('Error loading news: ' + formatSupabaseError(error));
       else setNews(data || []);
     } catch (err) {
-      setMsg('Network error: ' + err.message);
+      setMsg('Network error: ' + formatSupabaseError(err));
     } finally {
       setLoading(false);
     }
@@ -681,7 +709,7 @@ function NewsModule() {
     setMsg('');
     const f = Object.fromEntries(new FormData(ev.target));
 
-    const payload = {
+    const basePayload = {
       title: f.title.trim(),
       title_ne: f.title_ne.trim() || null,
       kind: f.kind || 'Notice',
@@ -689,12 +717,22 @@ function NewsModule() {
       body: f.body.trim() || null,
       body_ne: f.body_ne.trim() || null,
     };
+    const extPayload = {
+      ...basePayload,
+      priority: f.priority || 'normal',
+      status: f.status || 'published',
+      deadline: f.deadline || null,
+      expires_at: f.expires_at || null,
+    };
 
-    const { error } = await supabase.from('news').insert(payload);
+    let { error } = await supabase.from('news').insert(extPayload);
+    if (error && isMissingSchemaError(error)) {
+      ({ error } = await supabase.from('news').insert(basePayload));
+    }
     if (error) {
-      setMsg('Failed to publish announcement: ' + error.message);
+      setMsg('Failed to publish announcement: ' + formatSupabaseError(error));
     } else {
-      setMsg('✅ Announcement published successfully.');
+      setMsg('✅ Announcement saved successfully.');
       ev.target.reset();
       loadNews();
     }
@@ -706,7 +744,7 @@ function NewsModule() {
     setMsg('');
     const f = Object.fromEntries(new FormData(ev.target));
 
-    const updates = {
+    const baseUpdates = {
       title: f.title.trim(),
       title_ne: f.title_ne.trim() || null,
       kind: f.kind || 'Notice',
@@ -714,10 +752,20 @@ function NewsModule() {
       body: f.body.trim() || null,
       body_ne: f.body_ne.trim() || null,
     };
+    const extUpdates = {
+      ...baseUpdates,
+      priority: f.priority || 'normal',
+      status: f.status || 'published',
+      deadline: f.deadline || null,
+      expires_at: f.expires_at || null,
+    };
 
-    const { error } = await supabase.from('news').update(updates).eq('id', editingItem.id);
+    let { error } = await supabase.from('news').update(extUpdates).eq('id', editingItem.id);
+    if (error && isMissingSchemaError(error)) {
+      ({ error } = await supabase.from('news').update(baseUpdates).eq('id', editingItem.id));
+    }
     if (error) {
-      setMsg('Update failed: ' + error.message);
+      setMsg('Update failed: ' + formatSupabaseError(error));
     } else {
       setMsg('✅ Announcement updated successfully.');
       setEditingItem(null);
@@ -764,11 +812,39 @@ function NewsModule() {
               <option value="Notice">Notice (सूचना)</option>
               <option value="Event">Event (कार्यक्रम)</option>
               <option value="Result">Result (परीक्षा नतिजा)</option>
+              <option value="Examination">Examination (परीक्षा)</option>
+              <option value="Holiday">Holiday (बिदा)</option>
+              <option value="Admission">Admission (भर्ना)</option>
+              <option value="Emergency">Emergency (आकस्मिक)</option>
             </select>
           </div>
           <div>
             <label htmlFor="n_date">Publication Date</label>
             <input id="n_date" name="date" type="date" defaultValue={new Date().toISOString().split('T')[0]} />
+          </div>
+          <div>
+            <label htmlFor="n_priority">Priority Level</label>
+            <select id="n_priority" name="priority" defaultValue="normal">
+              <option value="normal">Normal</option>
+              <option value="important">Important</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="n_status">Publication Status</label>
+            <select id="n_status" name="status" defaultValue="published">
+              <option value="published">Published (Live)</option>
+              <option value="draft">Draft (Hidden)</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="n_deadline">Deadline Date (Optional)</label>
+            <input id="n_deadline" name="deadline" type="date" />
+          </div>
+          <div>
+            <label htmlFor="n_expires">Expires After Date (Optional)</label>
+            <input id="n_expires" name="expires_at" type="date" />
           </div>
           <div style={{ gridColumn: '1/-1' }}>
             <label htmlFor="n_body">Details (English)</label>
@@ -858,11 +934,39 @@ function NewsModule() {
                     <option value="Notice">Notice (सूचना)</option>
                     <option value="Event">Event (कार्यक्रम)</option>
                     <option value="Result">Result (परीक्षा नतिजा)</option>
+                    <option value="Examination">Examination (परीक्षा)</option>
+                    <option value="Holiday">Holiday (बिदा)</option>
+                    <option value="Admission">Admission (भर्ना)</option>
+                    <option value="Emergency">Emergency (आकस्मिक)</option>
                   </select>
                 </div>
                 <div>
                   <label htmlFor="ed_n_date">Date</label>
                   <input id="ed_n_date" name="date" type="date" defaultValue={editingItem.date} />
+                </div>
+                <div>
+                  <label htmlFor="ed_n_priority">Priority Level</label>
+                  <select id="ed_n_priority" name="priority" defaultValue={editingItem.priority || 'normal'}>
+                    <option value="normal">Normal</option>
+                    <option value="important">Important</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="ed_n_status">Status</label>
+                  <select id="ed_n_status" name="status" defaultValue={editingItem.status || 'published'}>
+                    <option value="published">Published (Live)</option>
+                    <option value="draft">Draft (Hidden)</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="ed_n_deadline">Deadline Date</label>
+                  <input id="ed_n_deadline" name="deadline" type="date" defaultValue={editingItem.deadline || ''} />
+                </div>
+                <div>
+                  <label htmlFor="ed_n_expires">Expires After Date</label>
+                  <input id="ed_n_expires" name="expires_at" type="date" defaultValue={editingItem.expires_at || ''} />
                 </div>
                 <div style={{ gridColumn: '1/-1' }}>
                   <label htmlFor="ed_n_body">Details (English)</label>
@@ -1271,6 +1375,407 @@ function EnquiriesModule() {
             <p className="t" style={{ margin: 0 }}>No enquiries matching your search.</p>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   MODULE 6: HISTORY TIMELINE MANAGEMENT
+   ========================================================================== */
+function TimelineModule() {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState('');
+  const [editing, setEditing] = useState(null);
+
+  const load = async () => {
+    const { data, error } = await supabase
+      .from('timeline_events')
+      .select('id, year_bs, year_ad, title, title_ne, description, description_ne, category, sort')
+      .order('sort', { ascending: true });
+    if (error) {
+      setMsg(isMissingSchemaError(error) ? 'ℹ️ Run supabase/migrations/20261209_digital_transformation.sql to manage timeline entries.' : '⚠️ ' + formatSupabaseError(error));
+    } else {
+      setItems(data || []);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  async function handleAdd(ev) {
+    ev.preventDefault();
+    setMsg('');
+    const f = Object.fromEntries(new FormData(ev.target));
+    const { error } = await supabase.from('timeline_events').insert({
+      year_bs: f.year_bs.trim(),
+      year_ad: f.year_ad.trim() || null,
+      title: f.title.trim(),
+      title_ne: f.title_ne.trim() || null,
+      description: f.description.trim() || null,
+      description_ne: f.description_ne.trim() || null,
+      category: f.category || 'Milestone',
+      sort: Number(f.sort || 10),
+    });
+    if (error) setMsg('⚠️ ' + formatSupabaseError(error));
+    else { setMsg('✅ Milestone added.'); ev.target.reset(); load(); }
+  }
+
+  async function handleUpdate(ev) {
+    ev.preventDefault();
+    if (!editing) return;
+    const f = Object.fromEntries(new FormData(ev.target));
+    const { error } = await supabase.from('timeline_events').update({
+      year_bs: f.year_bs.trim(),
+      year_ad: f.year_ad.trim() || null,
+      title: f.title.trim(),
+      title_ne: f.title_ne.trim() || null,
+      description: f.description.trim() || null,
+      description_ne: f.description_ne.trim() || null,
+      category: f.category || 'Milestone',
+      sort: Number(f.sort || 10),
+    }).eq('id', editing.id);
+    if (error) setMsg('⚠️ ' + formatSupabaseError(error));
+    else { setMsg('✅ Milestone updated.'); setEditing(null); load(); }
+  }
+
+  async function handleDelete(item) {
+    if (!confirm(`Delete milestone "${item.title}"?`)) return;
+    const { error } = await supabase.from('timeline_events').delete().eq('id', item.id);
+    if (error) setMsg('⚠️ ' + formatSupabaseError(error));
+    else { setMsg('✅ Milestone deleted.'); load(); }
+  }
+
+  return (
+    <div>
+      <div style={{ marginBottom: 24 }}>
+        <span className="sec-eyebrow">Institutional Heritage</span>
+        <h1 style={{ margin: '4px 0 0', fontSize: '1.8rem' }}>History Timeline Management</h1>
+      </div>
+
+      {msg && <div className="ok" style={{ marginBottom: 20 }}>{msg}</div>}
+
+      <form className="card" onSubmit={handleAdd} style={{ marginBottom: 28, borderTop: '4px solid var(--c-navy)' }}>
+        <h3 style={{ margin: '0 0 14px' }}>Add Historical Milestone</h3>
+        <div className="two">
+          <div>
+            <label htmlFor="t_ybs">Year (BS) *</label>
+            <input id="t_ybs" name="year_bs" required placeholder="e.g. 2016 BS" />
+          </div>
+          <div>
+            <label htmlFor="t_yad">Year (AD)</label>
+            <input id="t_yad" name="year_ad" placeholder="e.g. 1959 AD" />
+          </div>
+          <div>
+            <label htmlFor="t_title">Title (English) *</label>
+            <input id="t_title" name="title" required />
+          </div>
+          <div>
+            <label htmlFor="t_titlene">Title (Nepali)</label>
+            <input id="t_titlene" name="title_ne" />
+          </div>
+          <div>
+            <label htmlFor="t_cat">Category</label>
+            <select id="t_cat" name="category" defaultValue="Milestone">
+              <option value="Establishment">Establishment</option>
+              <option value="Academic">Academic</option>
+              <option value="Infrastructure">Infrastructure</option>
+              <option value="Achievement">Achievement</option>
+              <option value="Milestone">Milestone</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="t_sort">Order</label>
+            <input id="t_sort" name="sort" type="number" defaultValue="10" />
+          </div>
+          <div style={{ gridColumn: '1/-1' }}>
+            <label htmlFor="t_desc">Description (English)</label>
+            <textarea id="t_desc" name="description" rows={2} />
+          </div>
+          <div style={{ gridColumn: '1/-1' }}>
+            <label htmlFor="t_descne">Description (Nepali)</label>
+            <textarea id="t_descne" name="description_ne" rows={2} />
+          </div>
+        </div>
+        <div style={{ marginTop: 18 }}>
+          <button className="btn gold" type="submit">💾 Add Timeline Entry</button>
+        </div>
+      </form>
+
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr><th>Year</th><th>Category</th><th>Title</th><th style={{ textAlign: 'right' }}>Actions</th></tr>
+            </thead>
+            <tbody>
+              {items.map((it) => (
+                <tr key={it.id}>
+                  <td><strong>{it.year_bs}</strong></td>
+                  <td><span className="tag">{it.category}</span></td>
+                  <td><strong>{it.title}</strong>{it.title_ne && <div className="t">{it.title_ne}</div>}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div style={{ display: 'inline-flex', gap: 6 }}>
+                      <button type="button" className="btn-edit" onClick={() => setEditing(it)}>✏️ Edit</button>
+                      <button type="button" className="del" onClick={() => handleDelete(it)}>🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!items.length && !loading && (
+                <tr><td colSpan={4} style={{ textAlign: 'center', padding: 24 }}>No timeline entries yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {editing && (
+        <div className="admin-modal-backdrop" onClick={() => setEditing(null)}>
+          <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ margin: 0 }}>Edit Timeline Entry</h3>
+              <button type="button" className="del" onClick={() => setEditing(null)}>✕</button>
+            </div>
+            <form onSubmit={handleUpdate}>
+              <div className="two">
+                <div><label>Year (BS) *</label><input name="year_bs" defaultValue={editing.year_bs} required /></div>
+                <div><label>Year (AD)</label><input name="year_ad" defaultValue={editing.year_ad || ''} /></div>
+                <div><label>Title (EN) *</label><input name="title" defaultValue={editing.title} required /></div>
+                <div><label>Title (NE)</label><input name="title_ne" defaultValue={editing.title_ne || ''} /></div>
+                <div><label>Category</label><input name="category" defaultValue={editing.category} /></div>
+                <div><label>Sort</label><input name="sort" type="number" defaultValue={editing.sort} /></div>
+                <div style={{ gridColumn: '1/-1' }}><label>Description (EN)</label><textarea name="description" rows={2} defaultValue={editing.description || ''} /></div>
+                <div style={{ gridColumn: '1/-1' }}><label>Description (NE)</label><textarea name="description_ne" rows={2} defaultValue={editing.description_ne || ''} /></div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+                <button className="btn gold" type="submit">💾 Save Changes</button>
+                <button className="btn alt" type="button" onClick={() => setEditing(null)}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ==========================================================================
+   MODULE 7: STUDENT ACHIEVEMENT CENTRE MANAGEMENT
+   ========================================================================== */
+function AchievementsModule() {
+  const [items, setItems] = useState([]);
+  const [msg, setMsg] = useState('');
+
+  const load = async () => {
+    const { data, error } = await supabase
+      .from('achievements')
+      .select('id, title, title_ne, category, year_bs, description, guardian_consent, created_at')
+      .order('created_at', { ascending: false });
+    if (error) {
+      setMsg(isMissingSchemaError(error) ? 'ℹ️ Run supabase/migrations/20261209_digital_transformation.sql to manage achievements.' : '⚠️ ' + formatSupabaseError(error));
+    } else {
+      setItems(data || []);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  async function handleAdd(ev) {
+    ev.preventDefault();
+    setMsg('');
+    const f = Object.fromEntries(new FormData(ev.target));
+    const consent = Boolean(f.guardian_consent);
+    const { error } = await supabase.from('achievements').insert({
+      title: f.title.trim(),
+      title_ne: f.title_ne.trim() || null,
+      category: f.category,
+      year_bs: f.year_bs.trim() || null,
+      description: f.description.trim() || null,
+      description_ne: f.description_ne.trim() || null,
+      guardian_consent: consent,
+    });
+    if (error) setMsg('⚠️ ' + formatSupabaseError(error));
+    else { setMsg('✅ Achievement saved.'); ev.target.reset(); load(); }
+  }
+
+  async function handleDelete(item) {
+    if (!confirm(`Delete achievement "${item.title}"?`)) return;
+    const { error } = await supabase.from('achievements').delete().eq('id', item.id);
+    if (error) setMsg('⚠️ ' + formatSupabaseError(error));
+    else { setMsg('✅ Achievement deleted.'); load(); }
+  }
+
+  return (
+    <div>
+      <div style={{ marginBottom: 24 }}>
+        <span className="sec-eyebrow">Student Excellence</span>
+        <h1 style={{ margin: '4px 0 0', fontSize: '1.8rem' }}>Achievement Centre Management</h1>
+      </div>
+
+      {msg && <div className="ok" style={{ marginBottom: 20 }}>{msg}</div>}
+
+      <form className="card" onSubmit={handleAdd} style={{ marginBottom: 28, borderTop: '4px solid var(--c-gold)' }}>
+        <h3 style={{ margin: '0 0 14px' }}>Publish Student Achievement</h3>
+        <div className="two">
+          <div><label htmlFor="a_title">Title (English) *</label><input id="a_title" name="title" required /></div>
+          <div><label htmlFor="a_titlene">Title (Nepali)</label><input id="a_titlene" name="title_ne" /></div>
+          <div>
+            <label htmlFor="a_cat">Category *</label>
+            <select id="a_cat" name="category" required>
+              <option value="Academic Excellence">Academic Excellence</option>
+              <option value="Sports">Sports</option>
+              <option value="Cultural Activities">Cultural Activities</option>
+              <option value="Competitions">Competitions</option>
+              <option value="Creative Arts">Creative Arts</option>
+              <option value="Student Projects">Student Projects</option>
+              <option value="Awards and Recognition">Awards and Recognition</option>
+            </select>
+          </div>
+          <div><label htmlFor="a_yr">Year (BS)</label><input id="a_yr" name="year_bs" placeholder="e.g. 2082 BS" /></div>
+          <div style={{ gridColumn: '1/-1' }}><label htmlFor="a_desc">Description (EN)</label><textarea id="a_desc" name="description" rows={2} /></div>
+          <div style={{ gridColumn: '1/-1' }}><label htmlFor="a_descne">Description (NE)</label><textarea id="a_descne" name="description_ne" rows={2} /></div>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', marginTop: 16 }}>
+          <input type="checkbox" name="guardian_consent" value="true" style={{ width: 20, minHeight: 20 }} />
+          <span>🛡️ Verified parent/guardian permission obtained for publishing student details</span>
+        </label>
+        <div style={{ marginTop: 18 }}>
+          <button className="btn gold" type="submit">🏆 Save Achievement</button>
+        </div>
+      </form>
+
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Category</th><th>Title</th><th>Consent</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {items.map((it) => (
+                <tr key={it.id}>
+                  <td><span className="tag">{it.category}</span></td>
+                  <td><strong>{it.title}</strong></td>
+                  <td>{it.guardian_consent ? '✅ Public' : '🔒 Hidden'}</td>
+                  <td style={{ textAlign: 'right' }}><button type="button" className="del" onClick={() => handleDelete(it)}>🗑️</button></td>
+                </tr>
+              ))}
+              {!items.length && <tr><td colSpan={4} style={{ textAlign: 'center', padding: 24 }}>No achievements added yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   MODULE 8: PORTALS, CLASSES & USERS SETUP
+   ========================================================================== */
+function PortalsAdminModule() {
+  const [classes, setClasses] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [msg, setMsg] = useState('');
+
+  const load = async () => {
+    const [clsRes, studRes] = await Promise.all([
+      supabase.from('classes').select('id, grade, section, academic_year, teacher_id').order('grade'),
+      supabase.from('students').select('id, roll_no, full_name, guardian_name, class_id').order('roll_no'),
+    ]);
+    if (clsRes.error && isMissingSchemaError(clsRes.error)) {
+      setMsg('ℹ️ Run supabase/migrations/20261209_digital_transformation.sql to configure Parent, Student & Teacher portal records.');
+      return;
+    }
+    setClasses(clsRes.data || []);
+    setStudents(studRes.data || []);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  async function addClass(ev) {
+    ev.preventDefault();
+    setMsg('');
+    const f = Object.fromEntries(new FormData(ev.target));
+    const { error } = await supabase.from('classes').insert({
+      grade: f.grade.trim(),
+      section: f.section.trim() || 'A',
+      teacher_id: f.teacher_id.trim() || null,
+      academic_year: f.academic_year.trim() || '2083 BS',
+    });
+    if (error) setMsg('⚠️ ' + formatSupabaseError(error));
+    else { setMsg('✅ Class created.'); ev.target.reset(); load(); }
+  }
+
+  async function addStudent(ev) {
+    ev.preventDefault();
+    setMsg('');
+    const f = Object.fromEntries(new FormData(ev.target));
+    const { error } = await supabase.from('students').insert({
+      full_name: f.full_name.trim(),
+      full_name_ne: f.full_name_ne.trim() || null,
+      roll_no: f.roll_no.trim() || null,
+      guardian_name: f.guardian_name.trim() || null,
+      class_id: f.class_id || null,
+      user_id: f.user_id.trim() || null,
+    });
+    if (error) setMsg('⚠️ ' + formatSupabaseError(error));
+    else { setMsg('✅ Student record added.'); ev.target.reset(); load(); }
+  }
+
+  return (
+    <div>
+      <div style={{ marginBottom: 24 }}>
+        <span className="sec-eyebrow">Portal Provisioning</span>
+        <h1 style={{ margin: '4px 0 0', fontSize: '1.8rem' }}>Classes, Students & Role Portals</h1>
+      </div>
+
+      {msg && <div className="ok" style={{ marginBottom: 20 }}>{msg}</div>}
+
+      <div className="two" style={{ marginBottom: 24 }}>
+        <form className="card" onSubmit={addClass}>
+          <h3>🏫 Add Class</h3>
+          <label htmlFor="c_grade">Grade *</label>
+          <input id="c_grade" name="grade" required placeholder="e.g. Grade 9" />
+          <label htmlFor="c_sec">Section</label>
+          <input id="c_sec" name="section" defaultValue="A" />
+          <label htmlFor="c_year">Academic Year</label>
+          <input id="c_year" name="academic_year" defaultValue="2083 BS" />
+          <label htmlFor="c_tid">Teacher User UUID (Optional)</label>
+          <input id="c_tid" name="teacher_id" placeholder="Auth user UUID from user_profiles" />
+          <div style={{ marginTop: 16 }}>
+            <button className="btn gold" type="submit">Save Class</button>
+          </div>
+        </form>
+
+        <form className="card" onSubmit={addStudent}>
+          <h3>🎒 Add Student Record</h3>
+          <label htmlFor="s_name">Full Name (EN) *</label>
+          <input id="s_name" name="full_name" required />
+          <label htmlFor="s_namene">Full Name (NE)</label>
+          <input id="s_namene" name="full_name_ne" />
+          <label htmlFor="s_roll">Roll No.</label>
+          <input id="s_roll" name="roll_no" />
+          <label htmlFor="s_cls">Class</label>
+          <select id="s_cls" name="class_id">
+            <option value="">Select Class</option>
+            {classes.map((c) => <option key={c.id} value={c.id}>{c.grade} ({c.section})</option>)}
+          </select>
+          <label htmlFor="s_guard">Guardian Name</label>
+          <input id="s_guard" name="guardian_name" />
+          <label htmlFor="s_uid">Student Auth UUID (Optional)</label>
+          <input id="s_uid" name="user_id" placeholder="Links student login account" />
+          <div style={{ marginTop: 16 }}>
+            <button className="btn" type="submit">Save Student</button>
+          </div>
+        </form>
+      </div>
+
+      <div className="card">
+        <h3>📋 Active Classes ({classes.length}) & Students ({students.length})</h3>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+          <Link href="/portal/parent" className="btn alt">👨‍👩‍👧 Preview Parent Portal</Link>
+          <Link href="/portal/student" className="btn alt">🎒 Preview Student Portal</Link>
+          <Link href="/portal/teacher" className="btn alt">👩‍🏫 Preview Teacher Portal</Link>
+        </div>
       </div>
     </div>
   );

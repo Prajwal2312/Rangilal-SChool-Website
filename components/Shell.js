@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { LangProvider, useLang, useT } from '@/lib/lang';
 import { school } from '@/lib/school';
+import SchoolAssistant from '@/components/SchoolAssistant';
 
 function Frame({ children }) {
   const t = useT();
@@ -152,6 +153,27 @@ function Frame({ children }) {
                 );
               })}
               <Link
+                href="/timeline"
+                className={path === '/timeline' ? 'on' : ''}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                🕰️ {t.timelineSec.btn}
+              </Link>
+              <Link
+                href="/achievements"
+                className={path === '/achievements' ? 'on' : ''}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                🏆 {t.achievementsSec.eyebrow}
+              </Link>
+              <Link
+                href="/campus-tour"
+                className={path === '/campus-tour' ? 'on' : ''}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                🧭 {t.tourSec.btn}
+              </Link>
+              <Link
                 href="/login"
                 className={path === '/login' || path === '/admin' ? 'on' : ''}
                 onClick={() => setMobileMenuOpen(false)}
@@ -170,6 +192,8 @@ function Frame({ children }) {
       <main id="main-content" tabIndex={-1}>
         {children}
       </main>
+
+      <SchoolAssistant />
 
       <footer>
         <div className="wrap">
@@ -211,6 +235,15 @@ function Frame({ children }) {
                     <Link href={href}>{t.nav[key]}</Link>
                   </li>
                 ))}
+                <li>
+                  <Link href="/timeline">{t.timelineSec.btn}</Link>
+                </li>
+                <li>
+                  <Link href="/achievements">{t.achievementsSec.eyebrow}</Link>
+                </li>
+                <li>
+                  <Link href="/campus-tour">{t.tourSec.btn}</Link>
+                </li>
               </ul>
             </div>
 

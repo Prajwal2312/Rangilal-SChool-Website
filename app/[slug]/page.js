@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useParams, notFound } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { supabase, photoUrl, formatSupabaseError } from '@/lib/supabase';
+import { supabase, photoUrl, formatSupabaseError, fetchNewsSafe } from '@/lib/supabase';
 import { useT, useLang, pick, fmt } from '@/lib/lang';
 import { school } from '@/lib/school';
 
@@ -510,21 +510,21 @@ function FacultyPage() {
 }
 
 /* ==========================================================================
-   5. NEWS & EVENTS PAGE
+   5. SMART DIGITAL NOTICE BOARD (News, Exams, Holidays, Deadlines & Search)
    ========================================================================== */
 function NewsPage() {
   const t = useT();
   const { lang } = useLang();
   const p = t.pages.news;
+  const nb = t.noticeBoard;
   const [news, setNews] = useState(null);
   const [error, setError] = useState('');
   const [selectedKind, setSelectedKind] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    supabase
-      .from('news')
-      .select('id, title, title_ne, body, body_ne, kind, date, created_at')
-      .order('date', { ascending: false })
+    fetchNewsSafe({ limit: 100 })
       .then(({ data, error }) => {
         if (error) setError(formatSupabaseError(error));
         else setNews(data || []);
@@ -539,11 +539,27 @@ function NewsPage() {
     { key: 'Notice', label: p.filterNotice },
     { key: 'Event', label: p.filterEvent },
     { key: 'Result', label: p.filterResult },
+    { key: 'Examination', label: lang === 'ne' ? 'परीक्षा' : 'Examination' },
+    { key: 'Holiday', label: lang === 'ne' ? 'बिदा' : 'Holiday' },
+    { key: 'Admission', label: lang === 'ne' ? 'भर्ना' : 'Admission' },
+    { key: 'Emergency', label: lang === 'ne' ? 'आकस्मिक' : 'Emergency' },
   ];
 
+  const todayStr = new Date().toISOString().split('T')[0];
+
   const filteredNews = (news || []).filter((n) => {
-    if (selectedKind === 'ALL') return true;
-    return (n.kind || '').toLowerCase() === selectedKind.toLowerCase();
+    if (n.expires_at && n.expires_at < todayStr) return false;
+    const matchKind = selectedKind === 'ALL' || (n.kind || '').toLowerCase() === selectedKind.toLowerCase();
+    const prio = (n.priority || 'normal').toLowerCase();
+    const matchPrio = priorityFilter === 'ALL' || prio === priorityFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const matchQ =
+      !q ||
+      (n.title || '').toLowerCase().includes(q) ||
+      (n.title_ne || '').toLowerCase().includes(q) ||
+      (n.body || '').toLowerCase().includes(q) ||
+      (n.body_ne || '').toLowerCase().includes(q);
+    return matchKind && matchPrio && matchQ;
   });
 
   return (
@@ -554,7 +570,28 @@ function NewsPage() {
         eyebrow={p.eyebrow}
       />
 
-      {/* Filter Tabs */}
+      {/* Smart Notice Board Search & Priority Bar */}
+      <div className="card" style={{ padding: '16px 20px', marginBottom: 20, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ flex: '1 1 240px' }}>
+          <input
+            type="search"
+            aria-label={nb.searchPlaceholder}
+            placeholder={`🔍 ${nb.searchPlaceholder}`}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+        <div style={{ minWidth: 170 }}>
+          <select aria-label="Filter by Priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+            <option value="ALL">{nb.priorities.all}</option>
+            <option value="urgent">🚨 {nb.priorities.urgent}</option>
+            <option value="important">⭐ {nb.priorities.important}</option>
+            <option value="normal">{nb.priorities.normal}</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Category Filter Tabs */}
       <div className="filter-bar" role="tablist" aria-label="Announcement Category Filters">
         {kinds.map((k) => (
           <button
@@ -595,29 +632,59 @@ function NewsPage() {
 
       {/* News List */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {filteredNews.map((n) => (
-          <article className="card" key={n.id} style={{ borderLeft: '4px solid var(--c-navy)', padding: '26px 28px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-              <span className="tag">{n.kind}</span>
-              <span className="t" style={{ fontSize: '0.88rem', fontWeight: 600 }}>
-                📅 {fmt(n.date, lang)}
-              </span>
-            </div>
-            <h2 style={{ fontSize: '1.38rem', color: 'var(--c-navy)', margin: '0 0 12px' }}>
-              {pick(n, 'title', lang)}
-            </h2>
-            {n.body && (
-              <p style={{ fontSize: '1.02rem', lineHeight: 1.75, color: 'var(--fg)', marginBottom: 16 }}>
-                {pick(n, 'body', lang)}
-              </p>
-            )}
-            <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-              <Link href={`/news/${n.id}`} style={{ color: 'var(--c-royal)', fontWeight: 600, fontSize: '0.92rem' }}>
-                {p.viewNotice} →
-              </Link>
-            </div>
-          </article>
-        ))}
+        {filteredNews.map((n) => {
+          const prio = (n.priority || 'normal').toLowerCase();
+          return (
+            <article
+              className="card"
+              key={n.id}
+              style={{
+                borderLeft: `5px solid ${prio === 'urgent' ? '#DC2626' : prio === 'important' ? 'var(--c-gold)' : 'var(--c-navy)'}`,
+                padding: '26px 28px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className="tag">{n.kind}</span>
+                  {n.priority && (
+                    <span className={`badge-priority ${prio}`}>
+                      {prio === 'urgent' ? '🚨 ' : prio === 'important' ? '⭐ ' : ''}
+                      {nb.priorities[prio] || n.priority}
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {n.deadline && (
+                    <span className="t" style={{ fontSize: '0.84rem', fontWeight: 700, color: '#B45309' }}>
+                      ⏳ {nb.deadlineLabel}: {fmt(n.deadline, lang)}
+                    </span>
+                  )}
+                  <span className="t" style={{ fontSize: '0.88rem', fontWeight: 600 }}>
+                    📅 {fmt(n.date, lang)}
+                  </span>
+                </div>
+              </div>
+              <h2 style={{ fontSize: '1.38rem', margin: '0 0 12px' }}>
+                {pick(n, 'title', lang)}
+              </h2>
+              {n.body && (
+                <p style={{ fontSize: '1.02rem', lineHeight: 1.75, color: 'var(--fg)', marginBottom: 16 }}>
+                  {pick(n, 'body', lang)}
+                </p>
+              )}
+              <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <Link href={`/news/${n.id}`} style={{ color: 'var(--c-royal)', fontWeight: 600, fontSize: '0.92rem' }}>
+                  {p.viewNotice} →
+                </Link>
+                {n.expires_at && (
+                  <span className="t" style={{ fontSize: '0.82rem' }}>
+                    {nb.expiresLabel}: {fmt(n.expires_at, lang)}
+                  </span>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </>
   );
@@ -1021,7 +1088,7 @@ export default function Page() {
   else if (slug === 'courses') body = <CoursesPage />;
   else if (slug === 'admissions') body = <AdmissionsPage />;
   else if (slug === 'faculty') body = <FacultyPage />;
-  else if (slug === 'news') body = <NewsPage />;
+  else if (slug === 'news' || slug === 'notices') body = <NewsPage />;
   else if (slug === 'gallery') body = <GalleryPage />;
   else if (slug === 'contact') body = <ContactPage />;
   else if (slug === 'enquiry') (

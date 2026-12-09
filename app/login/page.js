@@ -98,6 +98,17 @@ export default function LoginPage() {
           router.push('/admin');
           return;
         }
+
+        const { data: profRows } = await supabase
+          .from('user_profiles')
+          .select('role')
+          .eq('user_id', data.user.id)
+          .limit(1);
+
+        const role = profRows?.[0]?.role;
+        if (role === 'teacher') { router.push('/portal/teacher'); return; }
+        if (role === 'parent') { router.push('/portal/parent'); return; }
+        if (role === 'student') { router.push('/portal/student'); return; }
       }
 
       setSubmitting(false);
@@ -268,6 +279,17 @@ export default function LoginPage() {
               textAlign: 'center',
             }}
           >
+            <div style={{ width: '100%' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--mut)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {l.rolePortalHeading}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <Link href="/portal/parent" className="btn alt" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>👨‍👩‍👧 {l.roleParent}</Link>
+                <Link href="/portal/student" className="btn alt" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>🎒 {l.roleStudent}</Link>
+                <Link href="/portal/teacher" className="btn alt" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>👩‍🏫 {l.roleTeacher}</Link>
+                <Link href="/admin" className="btn alt" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>🔐 {l.roleAdmin}</Link>
+              </div>
+            </div>
             <p className="t" style={{ fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>
               🔒 {l.adminNote}
             </p>
