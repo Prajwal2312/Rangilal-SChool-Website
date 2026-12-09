@@ -23,7 +23,13 @@ const cleanEnv = (v) => (v || '').trim().replace(/^['"]|['"]$/g, '').replace(/\/
 
 async function fetchVerifiedLiveContext() {
   const url = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim().replace(/^['"]|['"]$/g, '');
+  const key = (
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    ''
+  )
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
   if (!url || !key || url.includes('placeholder.supabase.co')) {
     return { news: [], faculty: [] };
   }
