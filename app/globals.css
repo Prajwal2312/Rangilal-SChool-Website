@@ -1161,7 +1161,7 @@ footer {
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
 @media (max-width: 1120px) {
-  .nav-desktop {
+  nav.nav-desktop {
     display: none;
   }
   .mobile-controls {
